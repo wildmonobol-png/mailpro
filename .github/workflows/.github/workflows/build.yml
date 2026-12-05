@@ -1,0 +1,25 @@
+name: build-android
+on: [workflow_dispatch, push]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: base64 -d src.b64 | tar xz
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable }
+      - run: flutter create --org com.mailpro --project-name mailpro --platforms android,web .
+      - run: flutter pub get
+      - run: flutter test
+      - run: flutter build apk --debug
+      - uses: actions/upload-artifact@v4
+        with: { name: mailpro-debug-apk, path: build/app/outputs/flutter-apk/app-debug.apk }
+      - name: Publish release
+        env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+        run: |
+          gh release delete v0.1.0 -y --cleanup-tag || true
+          gh release create v0.1.0 build/app/outputs/flutter-apk/app-debug.apk --title "MailPro 0.1.0 debug" --notes "Debug APK, synthetic demo data only"
+permissions:
+  contents: write
